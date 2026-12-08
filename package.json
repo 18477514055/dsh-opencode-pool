@@ -1,0 +1,58 @@
+{
+  "name": "dsh-opencode-pool",
+  "version": "1.0.0",
+  "description": "把多个 opencode Go 账号聚合成一个 DSH provider：有序切换（不是账号池）+ 额度探测 + 用量面板 + 按对话钉号",
+  "type": "module",
+  "main": "lib/index.js",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "opencode",
+    "llm",
+    "provider"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/18477514055/dsh-opencode-pool.git"
+  },
+  "homepage": "https://github.com/18477514055/dsh-opencode-pool#readme",
+  "bugs": {
+    "url": "https://github.com/18477514055/dsh-opencode-pool/issues"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "tools",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "license": "MIT",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node selftest.mjs",
+    "smoke": "node smoke.mjs",
+    "smoke:failover": "node smoke-failover.mjs",
+    "smoke:responses": "node smoke-responses.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1"
+  }
+}

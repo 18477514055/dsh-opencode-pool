@@ -1,0 +1,40 @@
+# ── 依赖与临时 ─────────────────────────────────────────────
+node_modules/
+.tmp/
+*.log
+
+# ── 运行数据：含真实密钥与用量，绝不入库 ────────────────────
+# 插件把数据写在 <DSH_HOME>/plugin-data/dsh-opencode-pool/，
+# 若有人把 dataDir 指到本目录，这些文件也不能进版本库。
+accounts.json
+sessions.json
+runtime.json
+series.jsonl
+*.bak
+
+# ── 开发过程记录：不随插件发布 ──────────────────────────────
+docs/
+_scratch/
+
+# ── 项目台账（dsh-ledger-memory）────────────────────────────
+LEDGER.md
+DECISIONS.md
+JOURNAL.md
+GOALS.md
+LESSONS.md
+PRINCIPLES.md
+.dsh-ledger.json
+/decisions/
+/lessons/
+/goals/
+/_ledger-archive/
+/_ledger-log/
+/_stash/
+/_handoff/
+/_backup/
+/extensions/
+decisions
+lessons
+goals
+extensions
+*-ledger-memory/

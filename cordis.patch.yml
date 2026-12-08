@@ -1,0 +1,32 @@
+# ============================================================================
+# dsh-opencode-pool —— DSH bundle patch
+# ============================================================================
+# 纯宿主插件也必须有这个文件，否则内核不认它是 bundle，整个 profile 组合失败：
+#   Error: dsh: profile bundle "dsh-opencode-pool" declares no dsh.bundle ...
+#
+# ★ id 与 name **都必须等于包名**（写成显示名会 ERR_MODULE_NOT_FOUND）。
+#   三处身份位必须一致：本文件 / package.json 的 name / lib/index.js 的 export const name。
+# ============================================================================
+
+- insert:
+    - id: 'dsh-opencode-pool'
+      name: 'dsh-opencode-pool'
+      config:
+        # 本插件服务**两条** DSH 路由（协议不能混，见 README）：
+        #   opencode-chat        → openai-completions，走代理 /v1/chat/completions
+        #   opencode-responses   → openai-responses，走代理 /v1/responses
+        # 两条都要列在这里，否则会话头注入（x-dsh-session）与按对话钉号会对其中一条失效。
+        providerIds:
+          - 'opencode-chat'
+          - 'opencode-responses'
+        # 向后兼容的单值（providerIds 存在时以它为准）
+        providerId: 'opencode-chat'
+        # 本地代理端口（只监听 127.0.0.1）。DSH 的两条 provider 都指向 http://127.0.0.1:18765/v1
+        port: 18765
+        upstreamBase: 'https://opencode.ai/inference/go/v1'
+        # 额度探测间隔（实测：接口不花额度，单次 200–400ms）
+        probeIntervalMs: 60000
+        # 模型目录（额度美元数 + 单价 + 峰谷倍率）刷新间隔
+        catalogIntervalMs: 1800000
+        # 数据目录留空 = <DSH_HOME>/plugin-data/dsh-opencode-pool
+        dataDir: ''
