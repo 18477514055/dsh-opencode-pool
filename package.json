@@ -4,6 +4,10 @@
   "description": "把多个 opencode Go 账号聚合成一个 DSH provider：有序切换（不是账号池）+ 额度探测 + 用量面板 + 按对话钉号",
   "type": "module",
   "main": "lib/index.js",
+  "author": "dsh-opencode-pool contributors",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "keywords": [
     "dsh",
     "deepseek-harness",
@@ -29,6 +33,7 @@
   "files": [
     "lib",
     "tools",
+    "selftest.mjs",
     "cordis.patch.yml",
     "README.md",
     "LICENSE"
@@ -37,6 +42,11 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "compatibility": {
+      "dshReleases": {
+        "0.2.2-rc.5": "compatible"
+      }
     },
     "client": {
       "platform": "web",

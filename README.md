@@ -36,6 +36,19 @@ DSH 侧只看见 provider；号序、阈值、钉号、记账全在插件这一�
 
 ---
 
+## 权限与风险（装之前先看）
+
+| 项 | 本插件实际做什么 |
+|---|---|
+| **凭据** | 面板里填的 opencode API key **只写进插件自己的数据文件**（`<DSH_HOME>/plugin-data/dsh-opencode-pool/accounts.json`，可用 `dataDir` 改）。不回传、不同步、不写日志；面板与所有 HTTP 接口一律只显示末 4 位。 |
+| **网络** | 只主动连 `https://opencode.ai/inference/go/v1/**`：额度探测、模型目录、以及把你发给 provider 的模型请求转发过去。没有其他第三方地址。 |
+| **本地监听** | 起一个 HTTP 代理，**只绑 `127.0.0.1`**（默认 `18765`），不监听外部网卡。⚠️ 该代理**不做鉴权**——本机任何进程都能借它用你自己的 key 发请求，所以**不要把这个端口转发/映射到公网**。 |
+| **文件** | 只读写 `<DSH_HOME>/plugin-data/dsh-opencode-pool/`（或你配的 `dataDir`）下的 `accounts.json` / `sessions.json` / `runtime.json` / `series.jsonl`。`tools/backfill.mjs` 会**只读** DSH 会话日志来补历史用量，需你自己手动运行。 |
+| **命令** | 启用后不执行任何 shell。`tools/` 与 `selftest.mjs` 是要你自己运行的脚本。 |
+| **key 的存储形态** | 明文存于上述 JSON（不加密）。共享机器 / 多用户机器上请自行收紧该目录权限。 |
+
+---
+
 ## 两条路由（为什么是两条）
 
 pi-ai 的 `api` 是**路由级**的 —— 一条 route 只能一种协议。而 opencode 里的模型分两类：
