@@ -30,9 +30,32 @@ DSH 侧只看见 provider；号序、阈值、钉号、记账全在插件这一�
 
 ## 安装
 
-1. 在 DSH 里 **Plugins → Add plugin**，选本目录。
-2. 启用后往 profile 的 `cordis.patch.yml` 加 provider 配置（见下一节）。
-3. 打开面板加号：填 key 即可，**key 只存在插件自己的数据文件里**。
+三种方式，任选其一。
+
+**① 从 npm 装（推荐，免构建授权）**
+
+```sh
+dsh plugin --profile <你的 profile 名> add dsh-opencode-pool
+```
+
+**② 从 GitHub Release 的预构建包装**
+
+```sh
+dsh plugin --profile <你的 profile 名> add https://github.com/18477514055/dsh-opencode-pool/releases/download/v1.0.0/dsh-opencode-pool-1.0.0.tgz
+```
+
+那个 tgz 与 npm 上的包**逐字节相同**（sha1 `a1a1cb0f9f44dc44d2eb226c83b0f35fb7ac21f5`）。
+
+**③ 从源码装**
+
+在 DSH 里 **Plugins → Add plugin**，选本目录。
+
+---
+
+装好之后：
+
+1. 启用插件，往 profile 的 `cordis.patch.yml` 加 provider 配置（见下一节）。
+2. 打开面板加号：填 key 即可，**key 只存在插件自己的数据文件里**。
 
 ---
 
