@@ -9,6 +9,8 @@
 - ✅ **严格有序切换** —— 耗尽后冷却到上游给的 `resetsAt`，恢复后自动切回
 - ✅ **按对话钉号** —— 某个对话固定用某个号，子代理沿父链继承
 - ✅ **额度与价格运行时从官方拉** —— `go.monthly_usage` + `cost` + 峰谷倍率，代码里不写死任何价格
+- ✅ **隔离工作空间从属模式** —— 在 `dsh-isolated-workspaces` 管理的工作空间内运行时，自动通过主 Host 的鉴权插件桥接转发面板请求，不再重复起代理 / 重复探测 / 另建数据目录；模型请求仍走主界面统一托管，并按对话注入会话头
+- ✅ **多途径用量与更稳的流式记账** —— 按 Chat / Response / Anthropic messages / Google generate-content 分途径统计，趋势图可按号 / 模型 / 途径 / 号×模型查看；含免费模型时改用 token 画柱；流式 usage 支持大响应尾部与截断恢复
 
 ---
 
@@ -41,10 +43,10 @@ dsh plugin --profile <你的 profile 名> add dsh-opencode-pool
 **② 从 GitHub Release 的预构建包装**
 
 ```sh
-dsh plugin --profile <你的 profile 名> add https://github.com/18477514055/dsh-opencode-pool/releases/download/v1.0.0/dsh-opencode-pool-1.0.0.tgz
+dsh plugin --profile <你的 profile 名> add https://github.com/18477514055/dsh-opencode-pool/releases/download/v1.1.0/dsh-opencode-pool-1.1.0.tgz
 ```
 
-那个 tgz 与 npm 上的包**逐字节相同**（sha1 `a1a1cb0f9f44dc44d2eb226c83b0f35fb7ac21f5`）。
+那个 tgz 就是 `npm pack` 的原始产物，与 npm registry 上的 tarball **逐字节相同**；sha1 / sha256 校验值见 Release 附件的 `dsh-opencode-pool-1.1.0.tgz.sha1` 与 `SHA256SUMS.txt`。
 
 **③ 从源码装**
 
@@ -61,11 +63,14 @@ dsh plugin --profile <你的 profile 名> add https://github.com/18477514055/dsh
 
 ## 权限与风险（装之前先看）
 
+本版本要求 **DSH `>=0.3.0-rc.1 <0.4.0-0`**（已在 0.3.0-rc.1 / 0.3.0-rc.2 声明兼容）。
+
 | 项 | 本插件实际做什么 |
 |---|---|
 | **凭据** | 面板里填的 opencode API key **只写进插件自己的数据文件**（`<DSH_HOME>/plugin-data/dsh-opencode-pool/accounts.json`，可用 `dataDir` 改）。不回传、不同步、不写日志；面板与所有 HTTP 接口一律只显示末 4 位。 |
 | **网络** | 只主动连 `https://opencode.ai/inference/go/v1/**`：额度探测、模型目录、以及把你发给 provider 的模型请求转发过去。没有其他第三方地址。 |
 | **本地监听** | 起一个 HTTP 代理，**只绑 `127.0.0.1`**（默认 `18765`），不监听外部网卡。⚠️ 该代理**不做鉴权**——本机任何进程都能借它用你自己的 key 发请求，所以**不要把这个端口转发/映射到公网**。 |
+| **面板 HTTP 路由** | `ctx.webServer.register` 注册的 `/opencode-pool/*` 路由显式声明 `auth: 'required'`，在 DSH 0.3.0+ 上必须通过 DSH 路由准入（登录认证 / 来源检查）才会被分发；匿名请求被拒绝。 |
 | **文件** | 只读写 `<DSH_HOME>/plugin-data/dsh-opencode-pool/`（或你配的 `dataDir`）下的 `accounts.json` / `sessions.json` / `runtime.json` / `series.jsonl`。`tools/backfill.mjs` 会**只读** DSH 会话日志来补历史用量，需你自己手动运行。 |
 | **命令** | 启用后不执行任何 shell。`tools/` 与 `selftest.mjs` 是要你自己运行的脚本。 |
 | **key 的存储形态** | 明文存于上述 JSON（不加密）。共享机器 / 多用户机器上请自行收紧该目录权限。 |

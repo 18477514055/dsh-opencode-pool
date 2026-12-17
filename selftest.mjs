@@ -318,6 +318,48 @@ check('responses 流式：usage 藏在 response.completed 的 response 里', () 
   assert.equal(u.input_tokens_details.cached_tokens, 40)
 })
 
+// ★ 下面是「用量绝不能统计不出来」的回归防线。
+//   真实故障：responses 的 usage 挂在末尾 `response.completed` 的大事件上，
+//   而尾部缓冲是按字节裁剪的（tail.slice(-N)）⇒ 那一行的 JSON 开头被切掉，
+//   逐行 JSON.parse 必然失败 ⇒ usage 永远抠不到 ⇒ 该途径的 token 全部丢失。
+check('responses 流式：开头被切掉、usage 完整留在尾部时仍能抠出', () => {
+  const bigOutput = 'x'.repeat(200000)
+  const line = 'data: ' + JSON.stringify({
+    type: 'response.completed',
+    response: {
+      id: 'resp_1',
+      output: [{ type: 'message', content: [{ type: 'output_text', text: bigOutput }] }],
+      usage: { input_tokens: 5000, output_tokens: 120, input_tokens_details: { cached_tokens: 4500 } },
+    },
+  })
+  // 模拟 tail.slice(-N)：保留尾部、切掉开头
+  const cut = line.slice(1200)
+  const u = extractUsage(cut)
+  assert.equal(u.input_tokens, 5000)
+  assert.equal(u.output_tokens, 120)
+  assert.equal(u.input_tokens_details.cached_tokens, 4500)
+})
+check('usage 自身被切断时返回 null（不编数字）', () => {
+  const broken = 'data: {"type":"response.completed","response":{"output":[],"usage":{"input_tokens":5000,"output_tok'
+  assert.equal(extractUsage(broken), null)
+})
+check('anthropic messages 的 usage 能抠出', () => {
+  const u = extractUsage(JSON.stringify({
+    id: 'msg_1', type: 'message',
+    usage: { input_tokens: 800, output_tokens: 60, cache_read_input_tokens: 700 },
+  }))
+  assert.equal(u.input_tokens, 800)
+  assert.equal(u.cache_read_input_tokens, 700)
+})
+check('google generateContent 的 usageMetadata 能抠出', () => {
+  const u = extractUsage(JSON.stringify({
+    candidates: [{ content: { parts: [{ text: 'hi' }] } }],
+    usageMetadata: { promptTokenCount: 321, candidatesTokenCount: 45, cachedContentTokenCount: 300 },
+  }))
+  assert.equal(u.promptTokenCount, 321)
+  assert.equal(u.cachedContentTokenCount, 300)
+})
+
 console.log('\n[series · 时序与花费]')
 await checkAsync('按请求落盘 + 今日分桶 + 缓存命中率', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pool-series-'))
@@ -529,6 +571,38 @@ function loadClientForTest() {
 const clientMod = loadClientForTest()
 const pick = (accounts, session) => clientMod.__test__.pickServingAccount(accounts, session)
 
+// ★ 趋势图柱高单位：含免费模型时绝不能按美元画（usd=0 会被整根滤掉）。
+//   2026-12-16 实测故障：今天 9 个时段只画出 3 根，另外 6 根全是免费模型。
+const chartUsesUsd = (b, k) => clientMod.__test__.chartUsesUsd(b, k)
+check('趋势图：全是付费模型 → 按美元画', () => {
+  assert.equal(chartUsesUsd([
+    { total: { usd: 0.2, p: 1000, o: 10 } },
+    { total: { usd: 0.3, p: 2000, o: 20 } },
+  ], ['a2']), true)
+})
+check('趋势图：混了免费模型（有 token 但 usd=0）→ 必须按 token 画', () => {
+  assert.equal(chartUsesUsd([
+    { total: { usd: 0.2, p: 1000, o: 10 }, series: { a2: { usd: 0.2, p: 1000, o: 10 } } },
+    { total: { usd: 0, p: 9000, o: 90 }, series: { a2: { usd: 0, p: 9000, o: 90 } } },
+  ], ['a2']), false)
+})
+check('趋势图：按模型分组时 total 付费但免费列 usd=0 → 仍按 token（要看所有系列）', () => {
+  assert.equal(chartUsesUsd([
+    {
+      total: { usd: 0.2, p: 8000, o: 80 },
+      series: {
+        'deepseek-v4.1-flash': { usd: 0.2, p: 5000, o: 50 },
+        'subq-savant-1.4-free': { usd: 0, p: 3000, o: 30 },
+      },
+    },
+  ], ['deepseek-v4.1-flash', 'subq-savant-1.4-free']), false)
+})
+check('趋势图：没有任何桶有 usd → 按 token 画', () => {
+  assert.equal(chartUsesUsd([
+    { total: { usd: 0, p: 100, o: 10 }, series: { a2: { usd: 0, p: 100, o: 10 } } },
+  ], ['a2']), false)
+})
+
 const ACC = [
   { id: 'a1', usage: { rolling: { percent: 4 }, weekly: { percent: 23 }, monthly: { percent: 98 } } },
   { id: 'a2', usage: { rolling: { percent: 0 }, weekly: { percent: 16 }, monthly: { percent: 8 } } },
@@ -668,6 +742,18 @@ check('ownsProvider：别的 provider 不算', () => {
   assert.equal(ownsProvider(ids, 'opencode-pool'), false, '改名后的旧 id 不应再被认')
   assert.equal(ownsProvider(ids, ''), false)
   assert.equal(ownsProvider(ids, undefined), false)
+})
+
+console.log('\n[路由准入与最小 DSH 版本]')
+check('engines.dsh >= 0.3.0-rc.1 且每条 webServer 路由显式声明 auth required', () => {
+  const pkg = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
+  assert.equal(pkg.engines.dsh, '>=0.3.0-rc.1 <0.4.0-0', '必须仅声明声明了路由准入的 DSH 版本')
+  assert.deepEqual(Object.keys(pkg.dsh.compatibility.dshReleases).sort(), ['0.3.0-rc.1', '0.3.0-rc.2'])
+  const src = fs.readFileSync(new URL('./lib/index.js', import.meta.url), 'utf8')
+  const registrations = src.match(/webServer\.register\(\{/g) || []
+  const requiredAuth = src.match(/auth:\s*'required'/g) || []
+  assert.ok(registrations.length > 0, '应存在 webServer 路由注册')
+  assert.equal(requiredAuth.length, registrations.length, '每条 webServer 路由都必须显式声明 auth required')
 })
 
 console.log(`\n结果：${pass} 通过 / ${fail} 失败`)

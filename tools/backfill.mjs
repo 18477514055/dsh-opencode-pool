@@ -90,8 +90,24 @@ const providerMap = {
   // 老配置：号1 用内置目录路由，号2 是手写路由
   'opencode-go': overrides['opencode-go'] ?? accts[0]?.id,
   'opencode-go-002': overrides['opencode-go-002'] ?? accts[1]?.id ?? accts[0]?.id,
+  // 改名后的两条路由（按协议命名）。默认都指向第一个号，实际账号可用 --map 覆盖。
+  'opencode-chat': overrides['opencode-chat'] ?? accts[0]?.id,
+  'opencode-responses': overrides['opencode-responses'] ?? accts[0]?.id,
   ...overrides,
 }
+
+/**
+ * 默认跳过 chat 路由：它的实时记账一直是好的（usage 在独立的末尾小 chunk 里），
+ * 历史没有缺失，再补一遍只会让同一笔请求被算两次。
+ * 需要补就显式 `--skip ""` 或 `--skip none`。
+ */
+const skipArgIdx = args.indexOf('--skip')
+const skipProviders = new Set(
+  (skipArgIdx >= 0 ? String(args[skipArgIdx + 1] ?? '') : 'opencode-chat')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s && s !== 'none'),
+)
 
 // ── 收集会话文件 ────────────────────────────────────────────────────────────
 function walk(dir, out) {
@@ -136,6 +152,7 @@ let matched = 0
 let skippedPool = 0
 let skippedDup = 0
 let skippedOld = 0
+let skippedSkip = 0
 const unknownProviders = new Set()
 const unknownModels = new Set()
 const records = []
@@ -164,7 +181,12 @@ for (const [sid, f] of bySession) {
     const provider = String(src?.provider ?? '')
     if (!provider) continue
     if (provider === 'opencode-pool') { skippedPool += 1; continue }
-    if (!provider.startsWith('opencode-go')) { continue }
+    // ★ 不能硬编码 `opencode-go` 前缀：路由改名（opencode-chat / opencode-responses）后
+    //   那种写法会把新路由的历史整条丢掉，而 responses 路由恰恰是最容易漏记的一条。
+    //   改为「providerMap 里有映射才补」，映射表就是唯一的准入名单。
+    const acct = providerMap[provider]
+    if (!acct) { unknownProviders.add(provider); continue }
+    if (skipProviders.has(provider)) { skippedSkip += 1; continue }
     const at = Number(o.time ?? 0)
     if (!at || at < sinceArg) { skippedOld += 1; continue }
     const u = o.data?.usage ?? {}
@@ -172,8 +194,6 @@ for (const [sid, f] of bySession) {
     const cache = Number(u.cacheReadTokens) || 0
     const out = Number(u.outputTokens) || 0
     if (miss + cache + out === 0) continue
-    const acct = providerMap[provider]
-    if (!acct) { unknownProviders.add(provider); continue }
     const model = String(src?.model ?? 'unknown')
     if (!model || model === 'unknown' || model === '?') unknownModels.add(String(model))
     const k = `${sid}:${lineNo}`
@@ -192,8 +212,8 @@ records.sort((a, b) => a.t - b.t)
 
 // ── 报告 ────────────────────────────────────────────────────────────────────
 console.log(`扫描会话文件：${scanned} 个（去重后 ${bySession.size}）`)
-console.log(`命中 opencode-go* 的调用：${matched} 条`)
-console.log(`跳过：已有 ${skippedDup} · 早于 --since ${skippedOld} · opencode-pool（已实时记）${skippedPool}`)
+console.log(`命中可补的调用：${matched} 条`)
+console.log(`跳过：已有 ${skippedDup} · 早于 --since ${skippedOld} · 旧池名（已实时记）${skippedPool} · 按 --skip 排除 ${skippedSkip}`)
 if (unknownProviders.size) console.log('未映射的 provider：', [...unknownProviders].join(', '))
 if (unknownModels.size) console.log('没有模型名的调用：', [...unknownModels].join(', '))
 console.log(`provider → 账号：${JSON.stringify(providerMap)}`)

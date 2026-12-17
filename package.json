@@ -1,12 +1,13 @@
 {
   "name": "dsh-opencode-pool",
-  "version": "1.0.0",
-  "description": "把多个 opencode Go 账号聚合成一个 DSH provider：有序切换（不是账号池）+ 额度探测 + 用量面板 + 按对话钉号",
+  "version": "1.1.0",
+  "description": "把多个 opencode Go 账号聚合成一个 DSH provider：有序切换（不是账号池）+ 额度探测 + 按途径/账号/模型的用量面板 + 按对话钉号 + 隔离工作空间从属模式",
   "type": "module",
   "main": "lib/index.js",
   "author": "dsh-opencode-pool contributors",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=20.0.0",
+    "dsh": ">=0.3.0-rc.1 <0.4.0-0"
   },
   "keywords": [
     "dsh",
@@ -45,7 +46,8 @@
     },
     "compatibility": {
       "dshReleases": {
-        "0.2.2-rc.5": "compatible"
+        "0.3.0-rc.1": "compatible",
+        "0.3.0-rc.2": "compatible"
       }
     },
     "client": {
